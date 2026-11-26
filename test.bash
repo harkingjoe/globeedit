@@ -16,7 +16,12 @@ rm -rf $work
 mkdir $work
 cd $work
 
-cmd=$repo/globeedit
+editor=$work/app/lib/GlobeEditor/GlobeEditor
++mkdir -p app/lib/GlobeEditor
++cp "$repo/globeedit" app/
++cp "$repo/testdata/fake_editor" $editor
++cp "$repo/testdata/bundled.png" app/lib/GlobeEditor/map_initial.PNG   # 同梱の背景画像のかわり
++cmd=$work/app/globeedit
 
 cp "$repo"/testdata/*.png .
 echo hello > text.png
@@ -37,7 +42,7 @@ out=$("$cmd" --base earth.png --middle square.png 2> err)
 ### MISMATCH WITH --in ###
 mkdir in
 cp earth.png square.png in/
-out=$("$cmd" --in in --base earth.png --middle square.png 2> err)
+"$cmd" --in in --out out --base earth.png --middle plates.png --name edited > result.png 2> err
 [ "$?" = 1 ]      || ng "$LINENO"
 [ "${out}" = "" ] || ng "$LINENO"
 [ "$(cat err)" = "globeedit: aspect ratio mismatch: square.png" ] || ng "$LINENO"
@@ -72,6 +77,36 @@ out=$("$cmd" --unknown < empty 2> err)
 out=$("$cmd" --base < empty 2> err)    # 値がない
 [ "$?" = 2 ]      || ng "$LINENO"
 [ "${out}" = "" ] || ng "$LINENO"
+
+### NORMAL INPUT ###
+# フォルダとファイルを指定して起動する
+mkdir out
+cp plates.png in/
+"$cmd" --in in --out out --base earth.png --middle plates.png --name edited 2> err
+[ "$?" = 0 ] || ng "$LINENO"
+files=$(ls seen)
+[ "$(echo $files)" = "map_initial.PNG map_middle.PNG" ] || ng "$LINENO"
+cmp seen/map_initial.PNG earth.png  || ng "$LINENO"
+cmp seen/map_middle.PNG plates.png  || ng "$LINENO"
+cmp result.png out/edited.png      || ng "$LINENO"
+cmp out/edited.png earth.png        || ng "$LINENO"
+cmp result.png out/edited.png       || ng "$LINENO"
+
+# 中間レイヤーを標準入力から渡す
+rm -r out
+mkdir out
+cat plates.png | "$cmd" --out out --base "$work/in/earth.png" --name edited > result.png 2> err
+[ "$?" = 0 ] || ng "$LINENO"
+cmp seen/map_middle.PNG plates.png || ng "$LINENO"
+cmp result.png out/edited.png      || ng "$LINENO"
+
+# 省略時は、GlobeEditor同梱の背景画像を使用
+"$cmd" < empty 2> err
+"$cmd" < empty > result.png 2> err
+[ "$?" = 0 ] || ng "$LINENO"
+cmp seen/map_initial.PNG app/lib/GlobeEditor/map_initial.PNG || ng "$LINENO"
+cmp map_edited.png app/lib/GlobeEditor/map_initial.PNG || ng "$LINENO"
+cmp result.png map_edited.png || ng "$LINENO"
 
 [ "${res}" = 0 ] && echo OK
 exit $res

@@ -1,0 +1,13 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: 2026 harkingjoe
+# SPDX-License-Identifier: BSD-3-Clause
+
+# テスト用の偽GlobeEditor
+# 渡されたファイルを/tmp/globeedit_test/seenに控え、ログを標準出力に出して背景画像をそのまま書き出す
+
+seen=/tmp/globeedit_test/seen
+rm -rf $seen
+mkdir $seen
+cp * $seen/
+echo "Loaded layer: saved_layer.png
+cp map_initial.PNG map_edited.png

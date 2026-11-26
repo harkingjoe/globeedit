@@ -113,7 +113,11 @@ with tempfile.TemporaryDirectory() as tmp:
     write_file(tmp + "/map_initial.PNG", base)
     if len(middle) > 0:
         write_file(tmp + "/map_middle.PNG", middle)
-    subprocess.run([editor], cwd=tmp)
+    subprocess.run([editor], cwd=tmp, stdout=sys.stderr)
     data = read_file(tmp + "/map_edited.png")
 
 write_file(result_path, data)
+
+# パイプやリダイレクトのときだけ、画像を標準出力へ出力
+if not sys.stdout.isatty():
+    sys.stdout.buffer.write(data)
