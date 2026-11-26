@@ -2,9 +2,67 @@
 # SPDX-FileCopyrightText: 2026 harkingjoe
 # SPDX-License-Identifier: BSD-3-Clause
 
-import argparse
+import os
 import subprocess
 import sys
 import tempfile
-from pathlib import Path
 
+USAGE = "usage: globeedit [--out フォルダ] [--base 背景画像] [--name 保存名]"
+
+
+def error(message):
+    print(f"globeedit: {message}", file=sys.stderr)
+    sys.exit(1)
+
+
+def join(folder, name):
+    if folder == "" or name[0:1] == "/":
+        return name
+    return folder + "/" + name
+
+
+def read_file(path):
+    with open(path, "rb") as f:
+        return f.read()
+
+
+def write_file(path, data):
+    with open(path, "wb") as f:
+        f.write(data)
+
+
+opts = {"--out": "", "--base": "", "--name": "map_edited"}
+args = sys.argv[1:]
+i = 0
+while i < len(args):
+    if args[i] not in opts or i + 1 == len(args):
+        print(USAGE, file=sys.stderr)
+        sys.exit(2)
+    opts[args[i]] = args[i + 1]
+    i += 2
+
+name = opts["--name"]
+outdir = opts["--out"]
+if name == "" or "/" in name or name in [".", ".."]:
+    error(f"invalid name: {name}")
+if outdir != "" and not os.path.isdir(outdir):
+    error(f"not a directory: {outdir}")
+
+editor_dir = os.path.dirname(os.path.realpath(sys.argv[0])) + "/lib/GlobeEditor"
+editor = editor_dir + "/GlobeEditor"
+
+
+# 背景画像
+if opts["--base"] == "":
+    base_path = editor_dir + "/map_initial.PNG"
+else:
+    base_path = opts["--base"]
+base = read_file(base_path)
+
+result_path = join(outdir, name + ".png")
+with tempfile.TemporaryDirectory() as tmp:
+    write_file(tmp + "/map_initial.PNG", base)
+    subprocess.run([editor], cwd=tmp)
+    data = read_file(tmp + "/map_edited.png")
+
+write_file(result_path, data)
