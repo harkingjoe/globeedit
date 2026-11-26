@@ -10,6 +10,6 @@ seen=/tmp/globeedit_test/seen
 rm -rf $seen
 mkdir $seen
 cp * $seen/
-echo "Loaded layer: saved_layer.png
+echo "Loaded layer: saved_layer.png"
 cp map_initial.PNG map_edited.png
 cp map_initial.PNG saved_layer.png
