@@ -91,6 +91,13 @@ cmp seen/map_middle.PNG plates.png  || ng "$LINENO"
 cmp result.png out/edited.png      || ng "$LINENO"
 cmp out/edited.png earth.png        || ng "$LINENO"
 cmp result.png out/edited.png       || ng "$LINENO"
+[ "$(ls out/edited_layer.png)" = "out/edited_layer.png" ] || ng "$LINENO"
+
+# 2回目は、保存した編集レイヤーを渡して続きから編集できる
+"$cmd" --in in --out out --base earth.png --name edited < empty > result.png 2> err
+[ "$?" = 0 ] || ng "$LINENO"
+files=$(ls seen)
+[ "$(echo $files)" = "map_initial.PNG saved_layer.png" ] || ng "$LINENO"
 
 # 中間レイヤーを標準入力から渡す
 rm -r out
@@ -107,6 +114,27 @@ cmp result.png out/edited.png      || ng "$LINENO"
 cmp seen/map_initial.PNG app/lib/GlobeEditor/map_initial.PNG || ng "$LINENO"
 cmp map_edited.png app/lib/GlobeEditor/map_initial.PNG || ng "$LINENO"
 cmp result.png map_edited.png || ng "$LINENO"
+
+### EDITOR FAILURES ###
+echo '#!/bin/bash' > $editor    # 書き出さずに閉じた場合
+echo 'exit 0' >> $editor
+out=$("$cmd" --base earth.png < empty 2> err)
+[ "$?" = 1 ]      || ng "$LINENO"
+[ "${out}" = "" ] || ng "$LINENO"
+[ "$(cat err)" = "globeedit: nothing exported" ] || ng "$LINENO"
+
+echo '#!/bin/bash' > $editor    # 異常終了した場合
+echo 'exit 3' >> $editor
+out=$("$cmd" --base earth.png < empty 2> err)
+[ "$?" = 1 ]      || ng "$LINENO"
+[ "${out}" = "" ] || ng "$LINENO"
+[ "$(cat err)" = "globeedit: GlobeEditor failed (exit 3)" ] || ng "$LINENO"
+
+rm $editor                      # GlobeEditorがない場合い
+out=$("$cmd" --base earth.png < empty 2> err)
+[ "$?" = 1 ]      || ng "$LINENO"
+[ "${out}" = "" ] || ng "$LINENO"
+[ "$(cat err)" = "globeedit: cannot run GlobeEditor: $editor" ] || ng "$LINENO"
 
 [ "${res}" = 0 ] && echo OK
 exit $res

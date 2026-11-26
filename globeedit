@@ -108,12 +108,24 @@ if len(middle) > 0:
     if not aspect_matches(base_w, base_h, middle_w, middle_h):
         error(f"aspect ratio mismatch: {label}")
 
+layer_path = join(outdir, name + "_layer.png")
 result_path = join(outdir, name + ".png")
 with tempfile.TemporaryDirectory() as tmp:
     write_file(tmp + "/map_initial.PNG", base)
     if len(middle) > 0:
         write_file(tmp + "/map_middle.PNG", middle)
-    subprocess.run([editor], cwd=tmp, stdout=sys.stderr)
+    if os.path.exists(layer_path):
+        write_file(tmp + "/saved_layer.png", read_file(layer_path))
+    try:
+        proc = subprocess.run([editor], cwd=tmp, stdout=sys.stderr)
+    except OSError:
+        error(f"cannot run GlobeEditor: {editor}")
+    if os.path.exists(tmp + "/saved_layer.png"):
+        write_file(layer_path, read_file(tmp + "/saved_layer.png"))
+    if proc.returncode != 0:
+        error(f"GlobeEditor failed (exit {proc.returncode})")
+    if not os.path.exists(tmp + "/map_edited.png"):
+        error("nothing exported")
     data = read_file(tmp + "/map_edited.png")
 
 write_file(result_path, data)
