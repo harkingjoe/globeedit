@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 
-USAGE = "usage: globeedit [--out フォルダ] [--base 背景画像] [--name 保存名]"
+USAGE = "usage: globeedit [--in フォルダ] [--out フォルダ] [--base 背景画像] [--middle 中間レイヤー画像] [--name 保存名]"
 
 
 def error(message):
@@ -22,16 +22,51 @@ def join(folder, name):
 
 
 def read_file(path):
-    with open(path, "rb") as f:
-        return f.read()
+    try:
+        with open(path, "rb") as f:
+            return f.read()
+    except OSError:
+        error(f"cannot read: {path}")
 
 
 def write_file(path, data):
-    with open(path, "wb") as f:
-        f.write(data)
+    try:
+        with open(path, "wb") as f:
+            f.write(data)
+    except OSError:
+        error(f"cannot write: {path}")
 
 
-opts = {"--out": "", "--base": "", "--name": "map_edited"}
+def number(four_bytes):
+    x = 0
+    for b in four_bytes:
+        x = x * 256 + b
+    return x
+
+
+def png_size(data):
+    signature = [137, 80, 78, 71, 13, 10, 26, 10]
+    ihdr = [73, 72, 68, 82]
+    if len(data) < 24:
+        return 0, 0
+    if [b for b in data[0:8]] != signature or [b for b in data[12:16]] != ihdr:
+        return 0, 0
+    return number(data[16:20]), number(data[20:24])
+
+
+def check_png(data, label):
+    width, height = png_size(data)
+    if width == 0 or height == 0:
+        error(f"not a PNG image: {label}")
+    return width, height
+
+def aspect_matches(w1, h1, w2, h2):
+    # 縦横比の差が1%以内なら一致とみなす
+    diff = w2 / h2 - w1 / h1
+    limit = w1 / h1 * 0.01
+    return -limit <= diff and diff <= limit
+
+opts = {"--in": "", "--out": "", "--base": "", "--middle": "", "--name": "map_edited"}
 args = sys.argv[1:]
 i = 0
 while i < len(args):
@@ -56,12 +91,28 @@ editor = editor_dir + "/GlobeEditor"
 if opts["--base"] == "":
     base_path = editor_dir + "/map_initial.PNG"
 else:
-    base_path = opts["--base"]
+    base_path = join(opts["--in"], opts["--base"])
 base = read_file(base_path)
+base_w, base_h = check_png(base, base_path)
+
+# 中間レイヤー
+middle = b""
+label = "-"
+if opts["--middle"] != "":
+    label = opts["--middle"]
+    middle = read_file(join(opts["--in"], label))
+elif not sys.stdin.isatty():
+    middle = sys.stdin.buffer.read()
+if len(middle) > 0:
+    middle_w, middle_h = check_png(middle, label)
+    if not aspect_matches(base_w, base_h, middle_w, middle_h):
+        error(f"aspect ratio mismatch: {label}")
 
 result_path = join(outdir, name + ".png")
 with tempfile.TemporaryDirectory() as tmp:
     write_file(tmp + "/map_initial.PNG", base)
+    if len(middle) > 0:
+        write_file(tmp + "/map_middle.PNG", middle)
     subprocess.run([editor], cwd=tmp)
     data = read_file(tmp + "/map_edited.png")
 
